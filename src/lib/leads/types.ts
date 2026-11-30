@@ -1,4 +1,5 @@
 import type { LeadInterestId } from '@/content/types';
+import type { LeadSummary } from './summary';
 
 export interface Attribution {
   utm_source?: string;
@@ -26,7 +27,7 @@ export interface LeadSubmission {
   attribution: LeadAttribution;
 }
 
-export interface LeadRecord extends LeadSubmission {
+export interface LeadRecord extends LeadSubmission, LeadSummary {
   id: string;
   receivedAt: string;
   source: 'cemo-site';

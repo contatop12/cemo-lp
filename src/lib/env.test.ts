@@ -67,6 +67,14 @@ describe('getServerEnv', () => {
     expect(env.leadWebhookUrl).toBeUndefined();
     expect(env.leadWebhookSecret).toBeUndefined();
   });
+
+  it('segundo destino (aviso no WhatsApp) em variáveis próprias', () => {
+    vi.stubEnv('LEAD_NOTIFY_WEBHOOK_URL', ' https://aviso.example/leads/x ');
+    vi.stubEnv('LEAD_NOTIFY_WEBHOOK_SECRET', 's2');
+    expect(getServerEnv()).toMatchObject({ leadNotifyWebhookUrl: 'https://aviso.example/leads/x', leadNotifyWebhookSecret: 's2' });
+    vi.stubEnv('LEAD_NOTIFY_WEBHOOK_URL', '');
+    expect(getServerEnv().leadNotifyWebhookUrl).toBeUndefined();
+  });
 });
 
 describe('fix: allowDevLeadProvider', () => {

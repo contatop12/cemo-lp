@@ -10,6 +10,9 @@ const lead: LeadRecord = {
   whatsapp: '5511947016162',
   interest: 'catarata',
   attribution: { landingPage: '/', conversionPage: '/', referrer: '', timestamp: '' },
+  interestLabel: 'Catarata',
+  origin: 'Direto',
+  page: '/',
 };
 
 afterEach(() => vi.restoreAllMocks());

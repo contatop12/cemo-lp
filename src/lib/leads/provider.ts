@@ -1,5 +1,6 @@
 import type { SiteEnv } from '@/lib/env';
 import { createDevProvider } from './dev-provider';
+import { createFanOutProvider } from './fanout-provider';
 import type { LeadRecord } from './types';
 import { createWebhookProvider } from './webhook-provider';
 
@@ -17,9 +18,20 @@ export function resolveLeadProvider(env: {
   siteEnv: SiteEnv;
   leadWebhookUrl?: string;
   leadWebhookSecret?: string;
+  leadNotifyWebhookUrl?: string;
+  leadNotifyWebhookSecret?: string;
   allowDevProvider?: boolean;
 }): LeadProvider | null {
-  if (env.leadWebhookUrl) return createWebhookProvider({ url: env.leadWebhookUrl, secret: env.leadWebhookSecret });
+  // Dois webhooks (LEAD_WEBHOOK_URL e LEAD_NOTIFY_WEBHOOK_URL) recebem o mesmo lead em paralelo.
+  const webhooks: LeadProvider[] = [];
+  if (env.leadWebhookUrl) webhooks.push(createWebhookProvider({ url: env.leadWebhookUrl, secret: env.leadWebhookSecret }));
+  if (env.leadNotifyWebhookUrl) {
+    webhooks.push(
+      createWebhookProvider({ name: 'webhook:aviso', url: env.leadNotifyWebhookUrl, secret: env.leadNotifyWebhookSecret }),
+    );
+  }
+  if (webhooks.length === 1) return webhooks[0] ?? null;
+  if (webhooks.length > 1) return createFanOutProvider(webhooks);
   if (env.siteEnv !== 'production' && env.allowDevProvider === true) return createDevProvider();
   return null;
 }

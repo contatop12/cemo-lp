@@ -64,6 +64,9 @@ describe('createLeadHandler', () => {
       source: 'cemo-site',
       whatsapp: '5511947016162',
       receivedAt: '2026-10-22T12:00:00.000Z',
+      interestLabel: 'Catarata',
+      origin: 'Direto',
+      page: '/',
     });
   });
 
@@ -153,6 +156,12 @@ describe('resolveLeadProvider', () => {
   it('com webhook → provider webhook em qualquer ambiente', () => {
     expect(resolveLeadProvider({ siteEnv: 'production', leadWebhookUrl: 'https://hook.example' })?.name).toBe('webhook');
     expect(resolveLeadProvider({ siteEnv: 'development', leadWebhookUrl: 'https://hook.example' })?.name).toBe('webhook');
+  });
+
+  it('dois webhooks (planilha + aviso) → mesmo lead para os dois', () => {
+    const both = { siteEnv: 'production' as const, leadWebhookUrl: 'https://a.example', leadNotifyWebhookUrl: 'https://b.example' };
+    expect(resolveLeadProvider(both)?.name).toBe('fanout(webhook,webhook:aviso)');
+    expect(resolveLeadProvider({ siteEnv: 'production', leadNotifyWebhookUrl: 'https://b.example' })?.name).toBe('webhook:aviso');
   });
 });
 

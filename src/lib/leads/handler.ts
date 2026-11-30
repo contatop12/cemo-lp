@@ -1,6 +1,7 @@
 import type { LeadProvider } from './provider';
 import type { RateLimiter } from './rate-limit';
 import { validateLeadInput } from './schema';
+import { summarizeLead } from './summary';
 import type { LeadRecord } from './types';
 
 export interface LeadHandlerDeps {
@@ -70,7 +71,13 @@ export function createLeadHandler(deps: LeadHandlerDeps): (request: Request) => 
         return json(503, { ok: false, error: 'provider_unavailable' });
       }
 
-      const record: LeadRecord = { ...result.data, id: randomId(), receivedAt: now().toISOString(), source: 'cemo-site' };
+      const record: LeadRecord = {
+        ...result.data,
+        ...summarizeLead(result.data, new URL(deps.allowedOrigin).hostname),
+        id: randomId(),
+        receivedAt: now().toISOString(),
+        source: 'cemo-site',
+      };
       try {
         const outcome = await provider.submit(record);
         if (outcome.ok) return json(200, { ok: true });

@@ -105,6 +105,13 @@ Só build: `npm run build:producao`.
 (`npx wrangler secret put LEAD_WEBHOOK_URL --env production` pelo `scripts/cloudflare-env.mjs`). Sem webhook o
 formulário falha fechado e oferece o WhatsApp.
 
+**Dois destinos do lead (desde 30/11/2026):** o Worker manda o mesmo lead, em paralelo, para `LEAD_WEBHOOK_URL`
+(n8n "P12 Cemo" → planilha "Leads - Cemo") e para `LEAD_NOTIFY_WEBHOOK_URL` (Pulseboard `/leads/cemo-site` → grupo
+"P12 / CEMO - Central de Leads"), com `LEAD_NOTIFY_WEBHOOK_SECRET` no header `X-Webhook-Secret`. Basta um aceitar
+para o visitante ver sucesso (`src/lib/leads/fanout-provider.ts`). O lead leva também `interestLabel`, `origin` e
+`page` (`src/lib/leads/summary.ts`), porque a Pulseboard não lê o objeto `attribution`. Trocar o segredo: gerar um
+novo, `wrangler secret put LEAD_NOTIFY_WEBHOOK_SECRET --env production` e o mesmo valor no webhook da Pulseboard.
+
 **Configurações da zona ajustadas na troca:** "Always Use HTTPS" ligado (HTTP → HTTPS no Cloudflare; o Worker não
 decide protocolo) e "Email Obfuscation" desligado (reescreve o HTML e quebra a hidratação do React).
 

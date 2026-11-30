@@ -3,6 +3,8 @@ import type { LeadProvider } from './provider';
 // POST JSON para o webhook configurado. Sem retry automático (evita duplicar leads); nunca loga o corpo.
 export function createWebhookProvider(cfg: {
   url: string;
+  /** Nome nos logs (sem dados do lead). Padrão: "webhook". */
+  name?: string;
   secret?: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
@@ -11,7 +13,7 @@ export function createWebhookProvider(cfg: {
   const timeoutMs = cfg.timeoutMs ?? 8000;
 
   return {
-    name: 'webhook',
+    name: cfg.name ?? 'webhook',
     async submit(lead) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -25,11 +27,11 @@ export function createWebhookProvider(cfg: {
           signal: controller.signal,
         });
         if (res.ok) return { ok: true };
-        console.warn('[lead:webhook] resposta de erro', res.status);
+        console.warn('[lead:webhook] resposta de erro', cfg.name ?? 'webhook', res.status);
         return { ok: false, retryable: res.status >= 500 || res.status === 429 };
       } catch (error) {
         const kind = error instanceof Error ? error.name : 'unknown';
-        console.warn('[lead:webhook] falha de rede ou timeout', kind);
+        console.warn('[lead:webhook] falha de rede ou timeout', cfg.name ?? 'webhook', kind);
         return { ok: false, retryable: true };
       } finally {
         clearTimeout(timer);
