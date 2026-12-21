@@ -10,10 +10,10 @@ function subscribe(onChange: () => void) {
   return () => clearInterval(timer);
 }
 
-export function OpenNowBadge({ hours }: { hours: OpeningHoursSpec[] }) {
+export function OpenNowBadge({ hours, closedDates }: { hours: OpeningHoursSpec[]; closedDates: string[] }) {
   const open = useSyncExternalStore(
     subscribe,
-    () => isOpenNow(hours, new Date()),
+    () => isOpenNow(hours, new Date(), closedDates),
     () => null,
   );
   if (open === null) return null;

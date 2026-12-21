@@ -44,6 +44,14 @@ export function buildClinicNode(s: SiteSettings): JsonLdNode {
       opens: h.opens,
       closes: h.closes,
     })),
+    // Fechamentos extraordinários: opens = closes = 00:00 marca o dia como fechado (schema.org).
+    specialOpeningHoursSpecification: s.closures.dates.map((date) => ({
+      '@type': 'OpeningHoursSpecification',
+      opens: '00:00',
+      closes: '00:00',
+      validFrom: date,
+      validThrough: date,
+    })),
     sameAs: [s.social.instagram, s.social.facebook],
   };
 }

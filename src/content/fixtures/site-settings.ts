@@ -21,6 +21,11 @@ export const siteSettings: SiteSettings = {
     { days: ['Friday'], opens: '08:00', closes: '17:00' },
     { days: ['Saturday'], opens: '08:00', closes: '12:00' },
   ],
+  // Datas passadas somem do aviso sozinhas; depois da última, o aviso sai do ar (src/lib/closures.ts).
+  closures: {
+    title: 'Recesso de fim de ano',
+    dates: ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'],
+  },
   social: {
     instagram: 'https://www.instagram.com/cemooftalmologia/',
     facebook: 'https://www.facebook.com/cemooftalmologia/',

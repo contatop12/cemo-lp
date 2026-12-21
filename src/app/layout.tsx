@@ -4,11 +4,13 @@ import { AttributionCapture } from '@/components/analytics/AttributionCapture';
 import { CookieBanner } from '@/components/analytics/CookieBanner';
 import { GtmScript } from '@/components/analytics/GtmScript';
 import { MetaPixel } from '@/components/analytics/MetaPixel';
+import { ClosureNotice } from '@/components/layout/ClosureNotice';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { StickyMobileCTA } from '@/components/layout/StickyMobileCTA';
 import { SkipLink } from '@/components/ui/SkipLink';
 import { content } from '@/content';
+import { todayInSaoPaulo } from '@/lib/closures';
 import { getPublicEnv, getSiteEnv, getSiteUrl } from '@/lib/env';
 import { atkinson, manrope } from './fonts';
 import './globals.css';
@@ -35,6 +37,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <SkipLink />
         <AttributionCapture />
         <div id="app-root">
+          <ClosureNotice closures={settings.closures} hours={settings.hours} buildDate={todayInSaoPaulo(new Date())} />
           <Header settings={settings} navigation={navigation} />
           <main id="conteudo" tabIndex={-1}>
             {children}

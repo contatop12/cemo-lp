@@ -16,6 +16,11 @@ export interface OpeningHoursSpec {
   closes: string; // 'HH:mm' (exclusivo)
 }
 
+export interface ClosureNoticeSpec {
+  title: string;
+  dates: string[]; // 'AAAA-MM-DD', fuso da clínica
+}
+
 export interface SiteSettings {
   name: string;
   shortName: string;
@@ -32,6 +37,8 @@ export interface SiteSettings {
   whatsapp: { display: string; e164: string; digits: string };
   email: string;
   hours: OpeningHoursSpec[];
+  /** Dias de fechamento extraordinário (feriados, recesso): aviso no topo do site e "Fechado agora" nesses dias. */
+  closures: ClosureNoticeSpec;
   social: { instagram: string; facebook: string };
   googleBusiness: { profileUrl: string | null; reviewsUrl: string | null };
   externalExamOnlineUrl: string | null;

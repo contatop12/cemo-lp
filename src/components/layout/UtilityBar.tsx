@@ -17,7 +17,7 @@ export function UtilityBar({ settings }: { settings: SiteSettings }) {
           <span className="mx-3" aria-hidden="true">
             ·
           </span>
-          <OpenNowBadge hours={settings.hours} />
+          <OpenNowBadge hours={settings.hours} closedDates={settings.closures.dates} />
         </p>
         <div className="flex items-center gap-2">
           {settings.externalExamOnlineUrl ? (
