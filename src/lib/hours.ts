@@ -1,8 +1,8 @@
-import type { DayOfWeek, OpeningHoursSpec } from '@/content/types';
-import { isClosedOn, todayInSaoPaulo } from './closures';
+import type { ClosureNoticeSpec, DayOfWeek, OpeningHoursSpec } from '@/content/types';
+import { CLINIC_TIME_ZONE, currentClosure, formatDayMonth, todayInSaoPaulo } from './closures';
 
 const formatter = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/Sao_Paulo',
+  timeZone: CLINIC_TIME_ZONE,
   weekday: 'long',
   hour: '2-digit',
   minute: '2-digit',
@@ -14,9 +14,8 @@ function toMinutes(hhmm: string): number {
   return Number(h) * 60 + Number(m);
 }
 
-// Horário de Brasília independente do fuso da máquina; `closes` é exclusivo. `closedDates`: fechamentos extraordinários.
-export function isOpenNow(hours: OpeningHoursSpec[], now: Date, closedDates: string[] = []): boolean {
-  if (isClosedOn(closedDates, todayInSaoPaulo(now))) return false;
+// Expediente semanal, em horário de Brasília independente do fuso da máquina; `closes` é exclusivo.
+function isWithinWeeklyHours(hours: OpeningHoursSpec[], now: Date): boolean {
   const parts = formatter.formatToParts(now);
   const weekday = parts.find((p) => p.type === 'weekday')?.value as DayOfWeek | undefined;
   const hour = parts.find((p) => p.type === 'hour')?.value ?? '0';
@@ -26,4 +25,24 @@ export function isOpenNow(hours: OpeningHoursSpec[], now: Date, closedDates: str
   return hours.some(
     (spec) => spec.days.includes(weekday) && current >= toMinutes(spec.opens) && current < toMinutes(spec.closes),
   );
+}
+
+/** O que define se a clínica está aberta: expediente semanal + fechamentos extraordinários (SiteSettings). */
+export interface ClinicSchedule {
+  hours: OpeningHoursSpec[];
+  closures: ClosureNoticeSpec;
+}
+
+export type ClinicStatus =
+  | { kind: 'open' }
+  /** Fora do expediente normal (noite, fim de semana). */
+  | { kind: 'closed' }
+  /** Recesso/feriado cadastrado. `returnsOn`: "28/12". */
+  | { kind: 'recess'; returnsOn: string | null };
+
+/** Única resposta do site para "a clínica está aberta?": todo indicador de funcionamento deve usar esta função. */
+export function getClinicStatus({ hours, closures }: ClinicSchedule, now: Date): ClinicStatus {
+  const closure = currentClosure(closures.dates, hours, todayInSaoPaulo(now));
+  if (closure) return { kind: 'recess', returnsOn: closure.reopens ? formatDayMonth(closure.reopens) : null };
+  return { kind: isWithinWeeklyHours(hours, now) ? 'open' : 'closed' };
 }

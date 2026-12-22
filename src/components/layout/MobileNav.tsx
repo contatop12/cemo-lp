@@ -8,6 +8,7 @@ import { WhatsappIcon } from '@/components/ui/icons';
 import type { NavGroup, SiteSettings } from '@/content/types';
 import { cn } from '@/lib/cn';
 import { whatsappHref } from '@/lib/contact';
+import { OpenNowBadge } from './OpenNowBadge';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -114,6 +115,10 @@ export function MobileNav({ groups, settings }: { groups: NavGroup[]; settings: 
                   Fechar
                 </button>
               </div>
+              {/* A barra azul com o indicador só existe a partir de 1024 px: abaixo disso ele aparece aqui. */}
+              <p className="border-b border-borda bg-nevoa px-[var(--gutter)] py-3 text-ui text-tinta lg:hidden">
+                <OpenNowBadge schedule={{ hours: settings.hours, closures: settings.closures }} tone="light" />
+              </p>
               <nav aria-label="Principal (celular)" className="px-[var(--gutter)] py-4">
                 <ul className="flex flex-col gap-1">
                   {groups.map((group) => {

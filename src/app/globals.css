@@ -17,6 +17,7 @@
   --color-ciano-claro: #8FD3F0;
   --color-sucesso: #1B6E3A;
   --color-erro: #B3261E;
+  --color-erro-claro: #FF5549; /* vermelho para fundo azul-profundo (≥ 3:1) */
   --color-aviso: #8A5A00;
   --color-whatsapp: #0B6B3A;
   --color-borda: #C9D6E3;

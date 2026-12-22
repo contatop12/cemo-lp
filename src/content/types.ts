@@ -37,7 +37,7 @@ export interface SiteSettings {
   whatsapp: { display: string; e164: string; digits: string };
   email: string;
   hours: OpeningHoursSpec[];
-  /** Dias de fechamento extraordinário (feriados, recesso): aviso no topo do site e "Fechado agora" nesses dias. */
+  /** Dias de fechamento extraordinário (feriados, recesso): fonte única do aviso no topo do site e do indicador de funcionamento. */
   closures: ClosureNoticeSpec;
   social: { instagram: string; facebook: string };
   googleBusiness: { profileUrl: string | null; reviewsUrl: string | null };

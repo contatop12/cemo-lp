@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { siteSettings } from '@/content/fixtures/site-settings';
 import type { OpeningHoursSpec } from '@/content/types';
-import { closureMessage, closureRanges, todayInSaoPaulo } from './closures';
-import { isOpenNow } from './hours';
+import { closurePhases, closureRanges, currentClosure, todayInSaoPaulo } from './closures';
 
 const HOURS: OpeningHoursSpec[] = [
   { days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday'], opens: '08:00', closes: '18:00' },
@@ -12,6 +11,15 @@ const HOURS: OpeningHoursSpec[] = [
 // Recesso 2026/2027: 24–27/12 e 31/12–3/1 (27/12 e 3/1 são domingos).
 const DATES = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
 
+const phaseOn = (today: string, dates = DATES) => closurePhases(dates, HOURS).find((p) => p.until >= today) ?? null;
+const textOn = (today: string, dates = DATES) => phaseOn(today, dates)?.segments.map((s) => s.text).join('').replaceAll('\u00a0', ' ') ?? null;
+const strongOn = (today: string) => phaseOn(today)?.segments.filter((s) => s.strong).map((s) => s.text);
+
+const BEFORE = 'estaremos fechados de 24 a 27/12 e de 31/12 a 03/01. Atendimento normal de 28 a 30/12 e a partir de 04/01.';
+const FIRST = 'estamos fechados até 27/12. Atenderemos normalmente de 28 a 30/12 e teremos novo recesso de 31/12 a 03/01.';
+const BETWEEN = 'estaremos fechados de 31/12 a 03/01. Retornaremos ao atendimento normal em 04/01.';
+const SECOND = 'estamos fechados. Retornaremos ao atendimento normal na segunda-feira, 04/01.';
+
 describe('closureRanges', () => {
   it('agrupa dias corridos e calcula a reabertura', () => {
     expect(closureRanges(DATES, HOURS)).toEqual([
@@ -19,55 +27,69 @@ describe('closureRanges', () => {
       { start: '2026-12-31', end: '2027-01-03', reopens: '2027-01-04' },
     ]);
   });
+
+  it('currentClosure só dentro dos períodos', () => {
+    expect(currentClosure(DATES, HOURS, '2026-12-23')).toBeNull();
+    expect(currentClosure(DATES, HOURS, '2026-12-24')?.reopens).toBe('2026-12-28');
+    expect(currentClosure(DATES, HOURS, '2026-12-28')).toBeNull();
+    expect(currentClosure(DATES, HOURS, '2027-01-01')?.reopens).toBe('2027-01-04');
+    expect(currentClosure(DATES, HOURS, '2027-01-04')).toBeNull();
+  });
 });
 
-describe('closureMessage', () => {
-  it('antes do recesso: os dois períodos e os dias de atendimento entre eles', () => {
-    expect(closureMessage(DATES, HOURS, '2026-12-21')).toBe(
-      'Não haverá atendimento de 24 a 27 de dezembro e de 31 de dezembro a 3 de janeiro. ' +
-        'Atendimento normal de 28 a 30 de dezembro e a partir da segunda-feira, 4 de janeiro.',
-    );
+describe('texto do aviso, dia a dia', () => {
+  it.each([
+    ['2026-12-22', BEFORE],
+    ['2026-12-23', BEFORE],
+    ['2026-12-24', FIRST],
+    ['2026-12-25', FIRST],
+    ['2026-12-26', FIRST],
+    ['2026-12-27', FIRST],
+    ['2026-12-28', BETWEEN],
+    ['2026-12-29', BETWEEN],
+    ['2026-12-30', BETWEEN],
+    ['2026-12-31', SECOND],
+    ['2027-01-01', SECOND],
+    ['2027-01-02', SECOND],
+    ['2027-01-03', SECOND],
+    ['2027-01-04', null],
+    ['2027-12-24', null],
+  ])('%s', (today, expected) => {
+    expect(textOn(today)).toBe(expected);
   });
 
-  it('durante o primeiro período: até quando, quando volta e o próximo período', () => {
-    expect(closureMessage(DATES, HOURS, '2026-12-25')).toBe(
-      'Não há atendimento até domingo, 27 de dezembro. Voltamos a atender na segunda-feira, 28 de dezembro. ' +
-        'Também não haverá atendimento de 31 de dezembro a 3 de janeiro.',
-    );
+  it('negrito só nos períodos de fechamento', () => {
+    expect(strongOn('2026-12-22')).toEqual(['de 24 a 27/12', 'de 31/12 a 03/01']);
+    expect(strongOn('2026-12-24')).toEqual(['até 27/12', 'de 31/12 a 03/01']);
+    expect(strongOn('2026-12-28')).toEqual(['de 31/12 a 03/01']);
   });
 
-  it('depois de 27/12: só o que falta', () => {
-    const msg = closureMessage(DATES, HOURS, '2026-12-28');
-    expect(msg).toBe('Não haverá atendimento de 31 de dezembro a 3 de janeiro. Voltamos a atender na segunda-feira, 4 de janeiro.');
-    expect(msg).not.toMatch(/24|27/);
+  it('toda data fica em trecho que não quebra de linha', () => {
+    for (const p of closurePhases(DATES, HOURS)) for (const s of p.segments) if (/\d/.test(s.text)) expect(s.keep).toBe(true);
   });
+});
 
-  it('no último dia', () => {
-    expect(closureMessage(DATES, HOURS, '2027-01-03')).toBe('Hoje não há atendimento. Voltamos a atender na segunda-feira, 4 de janeiro.');
-  });
-
-  it('depois da última data o aviso sai do ar', () => {
-    expect(closureMessage(DATES, HOURS, '2027-01-04')).toBeNull();
-    expect(closureMessage([], HOURS, '2026-12-21')).toBeNull();
-  });
-
+describe('próximos feriados com a mesma regra', () => {
   it('dia único', () => {
-    expect(closureMessage(['2027-04-21'], HOURS, '2027-04-01')).toBe(
-      'Não haverá atendimento no dia 21 de abril. Voltamos a atender na quinta-feira, 22 de abril.',
-    );
+    expect(textOn('2027-04-01', ['2027-04-21'])).toBe('estaremos fechados em 21/04. Retornaremos ao atendimento normal em 22/04.');
+    expect(textOn('2027-04-21', ['2027-04-21'])).toBe('estamos fechados. Retornaremos ao atendimento normal na quinta-feira, 22/04.');
+  });
+
+  it('sem datas, sem aviso', () => {
+    expect(closurePhases([], HOURS)).toEqual([]);
   });
 });
 
 describe('fuso da clínica', () => {
-  it('meia-noite UTC de 24/12 ainda é 23/12 em São Paulo', () => {
-    expect(todayInSaoPaulo(new Date('2026-12-24T01:00:00Z'))).toBe('2026-12-23');
-  });
-
-  it('"aberto agora" respeita os fechamentos', () => {
-    const thursday10h = new Date('2026-12-24T10:00:00-03:00');
-    expect(isOpenNow(HOURS, thursday10h)).toBe(true);
-    expect(isOpenNow(HOURS, thursday10h, DATES)).toBe(false);
-    expect(isOpenNow(HOURS, new Date('2026-12-28T10:00:00-03:00'), DATES)).toBe(true);
+  it.each([
+    ['2026-12-24T02:59:59Z', '2026-12-23'],
+    ['2026-12-24T03:00:00Z', '2026-12-24'],
+    ['2027-01-01T02:59:59Z', '2026-12-31'],
+    ['2027-01-01T03:00:00Z', '2027-01-01'],
+    ['2027-01-04T02:59:59Z', '2027-01-03'],
+    ['2027-01-04T03:00:00Z', '2027-01-04'],
+  ])('%s → %s', (utc, day) => {
+    expect(todayInSaoPaulo(new Date(utc))).toBe(day);
   });
 });
 

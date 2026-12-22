@@ -30,9 +30,9 @@ export default defineConfig({
   projects: [
     // Specs independentes de viewport (seo, lead, redirects) rodam só em 1440; a11y em 1440 e 390.
     { name: 'desktop-1440', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
-    { name: 'desktop-1280', testMatch: /(home|responsive).spec.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
-    { name: 'tablet-820', testMatch: /(home|responsive).spec.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 820, height: 1180 }, hasTouch: true } },
-    { name: 'mobile-390', testMatch: /(home|responsive|a11y).spec.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
-    { name: 'mobile-360', testMatch: /(home|responsive).spec.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true } },
+    { name: 'desktop-1280', testMatch: /(home|responsive|recesso).spec.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+    { name: 'tablet-820', testMatch: /(home|responsive|recesso).spec.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 820, height: 1180 }, hasTouch: true } },
+    { name: 'mobile-390', testMatch: /(home|responsive|a11y|recesso).spec.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
+    { name: 'mobile-360', testMatch: /(home|responsive|recesso).spec.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true } },
   ],
 });

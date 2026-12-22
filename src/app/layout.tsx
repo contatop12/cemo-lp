@@ -5,6 +5,7 @@ import { CookieBanner } from '@/components/analytics/CookieBanner';
 import { GtmScript } from '@/components/analytics/GtmScript';
 import { MetaPixel } from '@/components/analytics/MetaPixel';
 import { ClosureNotice } from '@/components/layout/ClosureNotice';
+import { ClosureNoticeScript } from '@/components/layout/ClosureNoticeScript';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { StickyMobileCTA } from '@/components/layout/StickyMobileCTA';
@@ -38,6 +39,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <AttributionCapture />
         <div id="app-root">
           <ClosureNotice closures={settings.closures} hours={settings.hours} buildDate={todayInSaoPaulo(new Date())} />
+          <ClosureNoticeScript />
           <Header settings={settings} navigation={navigation} />
           <main id="conteudo" tabIndex={-1}>
             {children}

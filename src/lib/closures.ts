@@ -2,27 +2,17 @@ import type { DayOfWeek, OpeningHoursSpec } from '@/content/types';
 
 // Fechamentos extraordinários (feriados, recesso). Tudo em datas 'AAAA-MM-DD' no fuso da clínica;
 // a aritmética usa meio-dia UTC para não depender do fuso da máquina nem de horário de verão.
+// Fonte única das datas: `closures` em src/content/fixtures/site-settings.ts. Daqui saem o aviso do topo e
+// (via src/lib/hours.ts) o indicador "Aberto agora".
+
+export const CLINIC_TIME_ZONE = 'America/Sao_Paulo';
 
 const WEEKDAYS: DayOfWeek[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const WEEKDAYS_PT = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-const MONTHS_PT = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
 
 /** Data de hoje (AAAA-MM-DD) em horário de Brasília. */
 export function todayInSaoPaulo(now: Date): string {
-  return now.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  return now.toLocaleDateString('en-CA', { timeZone: CLINIC_TIME_ZONE });
 }
 
 const toDate = (iso: string) => new Date(`${iso}T12:00:00Z`);
@@ -75,82 +65,107 @@ export function closureRanges(dates: string[], hours: OpeningHoursSpec[]): Closu
   return ranges;
 }
 
-export function isClosedOn(dates: string[], today: string): boolean {
-  return dates.includes(today);
+/** Período de fechamento em curso no dia `today`, se houver. */
+export function currentClosure(dates: string[], hours: OpeningHoursSpec[], today: string): ClosureRange | null {
+  return closureRanges(dates, hours).find((r) => r.start <= today && today <= r.end) ?? null;
 }
 
-function dayMonth(iso: string): { day: number; month: string } {
-  const d = toDate(iso);
-  return { day: d.getUTCDate(), month: MONTHS_PT[d.getUTCMonth()] ?? '' };
+/** "27/12" */
+export function formatDayMonth(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 }
 
-function formatDay(iso: string): string {
-  const { day, month } = dayMonth(iso);
-  return `${day} de ${month}`;
-}
-
-/** "na segunda-feira, 28 de dezembro" / "no sábado, 2 de janeiro". */
-function onWeekdayDay(iso: string): string {
-  const weekday = toDate(iso).getUTCDay();
-  const article = weekday === 0 || weekday === 6 ? 'no' : 'na';
-  return `${article} ${WEEKDAYS_PT[weekday]}, ${formatDay(iso)}`;
-}
-
-function formatWeekdayDay(iso: string): string {
-  return `${WEEKDAYS_PT[toDate(iso).getUTCDay()]}, ${formatDay(iso)}`;
-}
-
-/** "de 24 a 27 de dezembro", "de 31 de dezembro a 3 de janeiro" ou "no dia 25 de dezembro". */
+/** "24 a 27/12", "31/12 a 03/01" ou "25/12". */
 function formatSpan(start: string, end: string): string {
-  if (start === end) return `no dia ${formatDay(start)}`;
-  const a = dayMonth(start);
-  const b = dayMonth(end);
-  return a.month === b.month ? `de ${a.day} a ${b.day} de ${b.month}` : `de ${formatDay(start)} a ${formatDay(end)}`;
+  if (start === end) return formatDayMonth(start);
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  return `${sameMonth ? start.slice(8, 10) : formatDayMonth(start)} a ${formatDayMonth(end)}`;
 }
 
-function joinPt(items: string[]): string {
-  if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(', ')} e ${items.at(-1)}`;
+/** Trecho do aviso: `strong` = período de fechamento (negrito); `keep` = não quebrar a linha no meio da data. */
+export interface NoticeSegment {
+  text: string;
+  strong?: boolean;
+  keep?: boolean;
+}
+
+export interface ClosurePhase {
+  /** Último dia (inclusive) em que este texto vale. */
+  until: string;
+  segments: NoticeSegment[];
+}
+
+const closedSpan = (r: ClosureRange): NoticeSegment => ({
+  text: r.start === r.end ? `em ${formatDayMonth(r.start)}` : `de ${formatSpan(r.start, r.end)}`,
+  strong: true,
+  keep: true,
+});
+const openSpan = (start: string, end: string): NoticeSegment => ({
+  text: start === end ? `em ${formatDayMonth(start)}` : `de ${formatSpan(start, end)}`,
+  keep: true,
+});
+
+/** Junta itens com vírgula e "e" (espaço rígido depois do "e": ele nunca sobra sozinho no fim da linha). */
+function join(items: NoticeSegment[]): NoticeSegment[] {
+  return items.flatMap((item, i) => (i === 0 ? [item] : [{ text: i === items.length - 1 ? ' e\u00a0' : ', ' }, item]));
 }
 
 /**
- * Texto do aviso para o dia `today`, só com o que ainda vai acontecer (períodos já encerrados somem).
- * `null` quando não há mais fechamento pela frente: o aviso sai do ar.
+ * Todos os textos do aviso, em ordem: um antes de cada período e um durante. O texto do dia é o primeiro com
+ * `until >= hoje`; quando não sobra nenhum, o aviso sai do ar.
  */
-export function closureMessage(dates: string[], hours: OpeningHoursSpec[], today: string): string | null {
+export function closurePhases(dates: string[], hours: OpeningHoursSpec[]): ClosurePhase[] {
   const closed = new Set(dates);
-  const ranges = closureRanges(dates, hours).filter((r) => r.end >= today);
-  const first = ranges[0];
-  if (!first) return null;
+  const ranges = closureRanges(dates, hours);
 
-  const sentences: string[] = [];
-  const current = first.start <= today ? first : null;
-  const upcoming = current ? ranges.slice(1) : ranges;
+  // Dias de atendimento entre o período i e o seguinte.
+  const openBetween = (i: number): NoticeSegment | null => {
+    const reopens = ranges[i]?.reopens;
+    const next = ranges[i + 1];
+    if (!reopens || !next || reopens >= next.start) return null;
+    return openSpan(reopens, previousOpenDay(next.start, reopens, hours, closed) ?? reopens);
+  };
 
-  if (current) {
-    sentences.push(current.end === today ? 'Hoje não há atendimento.' : `Não há atendimento até ${formatWeekdayDay(current.end)}.`);
-    if (current.reopens) sentences.push(`Voltamos a atender ${onWeekdayDay(current.reopens)}.`);
-    if (upcoming.length > 0) {
-      sentences.push(`Também não haverá atendimento ${joinPt(upcoming.map((r) => formatSpan(r.start, r.end)))}.`);
+  return ranges.flatMap((range, i) => {
+    const later = ranges.slice(i + 1);
+    const last = ranges.at(-1) ?? range;
+
+    const before: NoticeSegment[] = [{ text: 'estaremos fechados ' }, ...join([range, ...later].map(closedSpan)), { text: '.' }];
+    if (later.length === 0) {
+      if (range.reopens) {
+        before.push({ text: ' Retornaremos ao atendimento normal ' }, { text: `em ${formatDayMonth(range.reopens)}`, keep: true }, { text: '.' });
+      }
+    } else {
+      const open = ranges.flatMap((_, j) => (j >= i ? (openBetween(j) ?? []) : []));
+      if (last.reopens) open.push({ text: `a partir de ${formatDayMonth(last.reopens)}`, keep: true });
+      if (open.length > 0) before.push({ text: ' Atendimento normal ' }, ...join(open), { text: '.' });
     }
-    return sentences.join(' ');
-  }
 
-  sentences.push(`Não haverá atendimento ${joinPt(upcoming.map((r) => formatSpan(r.start, r.end)))}.`);
-  // Dias de atendimento normal entre um período e outro, para ninguém achar que o recesso é contínuo.
-  const openSpans: string[] = [];
-  upcoming.slice(0, -1).forEach((r, i) => {
-    const next = upcoming[i + 1];
-    if (!r.reopens || !next || r.reopens >= next.start) return;
-    const lastOpen = previousOpenDay(next.start, r.reopens, hours, closed) ?? r.reopens;
-    openSpans.push(formatSpan(r.reopens, lastOpen));
+    const during: NoticeSegment[] = [];
+    if (later.length === 0) {
+      during.push({ text: 'estamos fechados.' });
+      if (range.reopens) {
+        const weekday = WEEKDAYS_PT[toDate(range.reopens).getUTCDay()];
+        const article = weekday === 'domingo' || weekday === 'sábado' ? 'no' : 'na';
+        during.push(
+          { text: ` Retornaremos ao atendimento normal ${article} ` },
+          { text: `${weekday}, ${formatDayMonth(range.reopens)}`, keep: true },
+          { text: '.' },
+        );
+      }
+    } else {
+      const open = openBetween(i);
+      during.push({ text: 'estamos fechados ' }, { text: `até ${formatDayMonth(range.end)}`, strong: true, keep: true }, { text: '.' });
+      during.push(
+        ...(open ? [{ text: ' Atenderemos normalmente ' }, open, { text: ' e teremos novo recesso ' }] : [{ text: ' Teremos novo recesso ' }]),
+        ...join(later.map(closedSpan)),
+        { text: '.' },
+      );
+    }
+
+    return [
+      { until: addDays(range.start, -1), segments: before },
+      { until: range.end, segments: during },
+    ];
   });
-  const reopens = upcoming.at(-1)?.reopens;
-  if (openSpans.length > 0) {
-    if (reopens) openSpans.push(`a partir ${onWeekdayDay(reopens).replace(/^n/, 'd')}`);
-    sentences.push(`Atendimento normal ${joinPt(openSpans)}.`);
-  } else if (reopens) {
-    sentences.push(`Voltamos a atender ${onWeekdayDay(reopens)}.`);
-  }
-  return sentences.join(' ');
 }
